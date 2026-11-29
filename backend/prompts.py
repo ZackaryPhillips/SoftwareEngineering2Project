@@ -99,3 +99,20 @@ def format_diagnosis(d: dict) -> str:
 
 def _list_of_dicts(value) -> list:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+# sprint 4 - tim
+def build_test_prompt(report: BugReport) -> str:
+    parts = [INSTRUCTIONS, "## Bug description", report.description]
+
+    if report.error_output.strip():
+        parts += ["## Error output / stack trace", report.error_output]
+
+    for f in report.files:
+        # Line numbers help the model point at specific locations.
+        numbered = "\n".join(f"{i:4d} | {line}"
+                             for i, line in enumerate(f.content.splitlines(), start=1))
+        parts += [f"## File: {f.path}", numbered]
+
+    parts.append("## Your JSON response")
+    return "\n\n".join(parts)

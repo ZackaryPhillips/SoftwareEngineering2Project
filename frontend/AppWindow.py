@@ -10,6 +10,8 @@ from lib.model import Bug_Report
 from history_store import HistoryStore
 from TestCaseWindow import TestCaseWindow
 
+
+
 class AppWindow:
     """GUI for a debugging assistant: describe a bug, get an AI diagnosis."""
 
@@ -72,7 +74,7 @@ class AppWindow:
 
         # sprint 4
         self.button_test_case = tk.Button(decision_frame, text="Request Test Case", state="disabled",
-                                       command=lambda: self.show_test_case("here is a test case to help you test your application"))
+                                       command=lambda: self.show_test_case("passing in current bug", self.current_bug))
         self.button_test_case.pack(side="left", padx=5)
 
         # -- AI response history ---
@@ -551,6 +553,8 @@ class AppWindow:
         self.text_status_description.config(state="disabled")
 
     # sprint 4
-    def show_test_case(self, test_case: str):
+    def show_test_case(self, test_case: str, the_bug: Bug_Report):
 
-        test_case_window = TestCaseWindow(test_case)
+        test_case_window = TestCaseWindow(the_bug)
+
+

@@ -9,7 +9,7 @@ from flask import Flask, jsonify, request
 
 import config
 from llm import LLMProvider, get_provider
-from prompts import build_prompt, format_diagnosis, parse_diagnosis
+from prompts import build_prompt, format_diagnosis, parse_diagnosis, build_test_prompt # sprint 4 - tim
 from schemas import DECISIONS, DIAGNOSIS_SCHEMA, BugReport, ValidationError
 from store import BugStore
 
@@ -79,6 +79,25 @@ def create_app(provider: LLMProvider | None = None) -> Flask:
         store.set_decision(bug_id, {"decision": decision, "edited_fix": data.get("edited_fix")})
         return jsonify(bug_id=bug_id, decision=decision)
 
+    # sprint 4 - tim
+    @app.get("/test/<bug_id>")
+    def get_test(bug_id):
+        bug = store.get(bug_id)
+        if bug is None:
+            return jsonify(error="Bug not found."), 404
+        if bug["status"] != "done":
+            return jsonify(error="No diagnosis to review yet."), 409
+
+        data = request.get_json(silent=True) or {}
+        decision = data.get("decision")
+        if decision not in DECISIONS:
+            return jsonify(error=f"'decision' must be one of {', '.join(DECISIONS)}."), 400
+        if decision == "modify" and not isinstance(data.get("edited_fix"), list):
+            return jsonify(error="'edited_fix' (a list of fixes) is required when modifying."), 400
+
+        store.set_decision(bug_id, {"decision": decision, "edited_fix": data.get("edited_fix")})
+        return jsonify(bug_id=bug_id, decision=decision)
+    
     return app
 
 
