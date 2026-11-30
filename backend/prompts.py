@@ -22,6 +22,15 @@ Reply with ONLY a JSON object (no markdown, no text before or after it) in this 
 }
 """
 
+TEST_INSTRUCTIONS = """You are a debugging assistant for Python programs.
+Analyze the bug report below. Provide a suggested test case for the bug report.
+
+Reply with ONLY a JSON object (no markdown, no text before or after it) in this format:
+{
+  "summary": "a description of the proposed test case"
+}
+"""
+
 
 def build_prompt(report: BugReport) -> str:
     parts = [INSTRUCTIONS, "## Bug description", report.description]
@@ -103,7 +112,7 @@ def _list_of_dicts(value) -> list:
 
 # sprint 4 - tim
 def build_test_prompt(report: BugReport) -> str:
-    parts = [INSTRUCTIONS, "## Bug description", report.description]
+    parts = [TEST_INSTRUCTIONS, "## Bug description", report.description]
 
     if report.error_output.strip():
         parts += ["## Error output / stack trace", report.error_output]

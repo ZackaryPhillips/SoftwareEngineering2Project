@@ -5,6 +5,7 @@ from lib.model import Bug_Report
 # sprint 4
 import time
 from threading import Thread
+from api import get_test_case
 
 class TestCaseWindow:    
 
@@ -47,13 +48,12 @@ class TestCaseWindow:
             daemon=True,
         ).start()
 
-    def _retrieve_test_case(self, the_bug: str):
-
-        update_description = "window has been updated=" + the_bug.description
+    def _retrieve_test_case(self, the_bug: Bug_Report):        
 
         print('retrieve_test_case invoked')
-        time.sleep(10.0)
-        print('time sleep complete')
+        print(get_test_case(the_bug.get_bug_id()))
+        print('passed api call line')
+        update_description = "window has been updated=" + the_bug.description
         self.update_window(update_description)
 
         # return the_bug.description
