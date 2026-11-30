@@ -95,3 +95,11 @@ DIAGNOSIS_SCHEMA = {
     },
     "required": ["summary", "explanation", "suspected_locations", "proposed_fix", "confidence"],
 }
+
+
+TEST_CASE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"}        
+    },
+}

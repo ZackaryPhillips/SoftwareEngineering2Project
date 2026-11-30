@@ -10,7 +10,7 @@ from flask import Flask, jsonify, request
 import config
 from llm import LLMProvider, get_provider
 from prompts import build_prompt, format_diagnosis, parse_diagnosis, build_test_prompt # sprint 4 - tim
-from schemas import DECISIONS, DIAGNOSIS_SCHEMA, BugReport, ValidationError
+from schemas import DECISIONS, DIAGNOSIS_SCHEMA, BugReport, ValidationError, TEST_CASE_SCHEMA # sprint 4 - tim
 from store import BugStore
 
 log = logging.getLogger(__name__)
@@ -85,18 +85,18 @@ def create_app(provider: LLMProvider | None = None) -> Flask:
         bug = store.get(bug_id)
         if bug is None:
             return jsonify(error="Bug not found."), 404
-        if bug["status"] != "done":
-            return jsonify(error="No diagnosis to review yet."), 409
 
-        data = request.get_json(silent=True) or {}
-        decision = data.get("decision")
-        if decision not in DECISIONS:
-            return jsonify(error=f"'decision' must be one of {', '.join(DECISIONS)}."), 400
-        if decision == "modify" and not isinstance(data.get("edited_fix"), list):
-            return jsonify(error="'edited_fix' (a list of fixes) is required when modifying."), 400
+        body = {"bug_id": bug_id, "status": bug["status"]}
+        if bug["status"] == "done":
+            body["diagnosis"] = bug["diagnosis"]
+            body["answer"] = format_diagnosis(bug["diagnosis"])  # plain text for the current GUI
+        elif bug["status"] == "error":
+            body["error"] = bug["error"]
 
-        store.set_decision(bug_id, {"decision": decision, "edited_fix": data.get("edited_fix")})
-        return jsonify(bug_id=bug_id, decision=decision)
+        print(f"{bug["report"]}")
+        raw = provider.generate(build_test_prompt(bug["report"]), json_schema=TEST_CASE_SCHEMA)
+        print(f"{raw}")
+        return jsonify(raw)
     
     return app
 

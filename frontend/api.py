@@ -94,14 +94,18 @@ def get_test_case(bug_id: str, poll_interval: float = 2.0, timeout: float = 330.
     summary, explanation, suspected_locations, proposed_fix, confidence, parse_error}.
     """
     print('get_AI_response() method invoked')
+    resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=10)
+    data = resp.json()
+    print(f"{data}")
+    return {"answer": data}
+
     deadline = time.time() + timeout
     while time.time() < deadline:
         resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=10)
         resp.raise_for_status()
         data = resp.json()
-        if data.get("status") == "done":
-            return {"answer": data["answer"], "diagnosis": data["diagnosis"]}
-        if data.get("status") == "error":
-            raise RuntimeError(data.get("error", "The diagnosis could not be completed."))
+
+        if not resp.raise_for_status() == None:
+            return {"answer": data["summary"]}
         time.sleep(poll_interval)
     raise TimeoutError("AI response timed out")
