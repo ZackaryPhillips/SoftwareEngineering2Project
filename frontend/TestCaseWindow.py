@@ -1,5 +1,4 @@
 import tkinter as tk
-from tkinter import messagebox, filedialog
 from lib.model import Bug_Report
 
 # sprint 4
@@ -32,7 +31,7 @@ class TestCaseWindow:
 
     def update_window(self, update_info: str):
 
-        print(f'update_window invoked; update_info={update_info}')
+        print(f'update_window invoked')
         self.text_test_case_description.config(state="normal")
         self.text_test_case_description.delete('1.0', 'end')
         self.text_test_case_description.insert('end', update_info)
@@ -51,11 +50,36 @@ class TestCaseWindow:
     def _retrieve_test_case(self, the_bug: Bug_Report):        
 
         print('retrieve_test_case invoked')
-        print(get_test_case(the_bug.get_bug_id()))
+        update_description = ''
+        success = False
+        fail_attempt = 0
+        while fail_attempt < 3 and not success:
+            try:
+                update_description = get_test_case(the_bug.get_bug_id())
+                success = True
+
+            except Exception as e:
+                fail_attempt += 1
+                time.sleep(2.0)
+
+        if not success:
+            update_description = 'unable to load test case'
+        else:
+            print('load test case successful')
+
         print('passed api call line')
-        update_description = "window has been updated=" + the_bug.description
+        update_description = self.parse_response(update_description)
         self.update_window(update_description)
 
-        # return the_bug.description
+    def parse_response(self, response: str) -> str:
+        print(f"parse_response method invoked")
 
+        new_response = ''
+        count = 16
+        while count < len(response) - 3:
+            new_response += response[count]
+            count += 1
+
+        return new_response
+        
    
