@@ -87,25 +87,11 @@ def post_decision(bug_id: str, decision: str, edited_fix: list | None = None):
 
 
 # sprint 4 - tim
-def get_test_case(bug_id: str, poll_interval: float = 2.0, timeout: float = 330.0) -> dict:
-    """Poll the backend until the AI answer is ready.
-
-    Returns {"answer": plain-text diagnosis, "diagnosis": structured diagnosis with
-    summary, explanation, suspected_locations, proposed_fix, confidence, parse_error}.
-    """
+def get_test_case(bug_id: str, poll_interval: float = 2.0, timeout: float = 330.0) -> str:
+    
     print('get_AI_response() method invoked')
     resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=10)
     data = resp.json()
     print(f"{data}")
-    return {"answer": data}
-
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-
-        if not resp.raise_for_status() == None:
-            return {"answer": data["summary"]}
-        time.sleep(poll_interval)
-    raise TimeoutError("AI response timed out")
+    print(f"{type(data)}")
+    return data
