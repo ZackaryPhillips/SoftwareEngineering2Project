@@ -74,14 +74,14 @@ class AppWindow:
 
         # sprint 4
         self.button_test_case = tk.Button(decision_frame, text="Request Test Case", state="disabled",
-                                       command=lambda: self.show_test_case("passing in current bug", self.current_bug))
+                                       command=lambda: self.show_test_case(self.current_bug))
         self.button_test_case.pack(side="left", padx=5)
 
         # -- AI response history ---
         ai_history_frame = tk.LabelFrame(main_frame, text="AI History")
         ai_history_frame.grid(row=0, column=1, padx=5, pady=5, sticky="nsew")
         ai_history_frame.grid_rowconfigure(1, weight=1)
-        ai_history_frame.grid_rowconfigure(2, weight=2)
+        ai_history_frame.grid_rowconfigure(3, weight=2)
         ai_history_frame.grid_columnconfigure(0, weight=1)
         tk.Checkbutton(
             ai_history_frame,
@@ -95,9 +95,16 @@ class AppWindow:
         history_scrollbar.grid(row=1, column=1, padx=(0, 5), pady=5, sticky="ns")
         self.list_ai_history.config(yscrollcommand=history_scrollbar.set)
         self.list_ai_history.bind("<<ListboxSelect>>", self.show_selected_history)
+        history_button_frame = tk.Frame(ai_history_frame)
+        history_button_frame.grid(row=2, column=0, columnspan=2, padx=5, pady=(0, 5), sticky="w")
+        tk.Button(
+            history_button_frame,
+            text="Remove selected",
+            command=self.remove_selected_history,
+        ).pack(side="left", padx=5)
         self.text_ai_history_detail = tk.Text(ai_history_frame, width=60, height=20,
                                               state="disabled", wrap="word")
-        self.text_ai_history_detail.grid(row=2, column=0, columnspan=2, padx=5, pady=5,
+        self.text_ai_history_detail.grid(row=3, column=0, columnspan=2, padx=5, pady=5,
                                          sticky="nsew")
 
         # --- Bug input area ---
@@ -250,6 +257,14 @@ class AppWindow:
 
     def open_modify_dialog(self):
         """Let the user edit the AI's replacement code, then save it as a "modify" decision."""
+        if self.current_bug is None:
+            messagebox.showwarning(
+                "No bug report",
+                "Submit a bug report before modifying a suggested fix.",
+                parent=self.root,
+            )
+            return
+
         fixes = self.current_bug.get_proposed_fix()
         dialog = tk.Toplevel(self.root)
         dialog.title("Modify suggested fix")
@@ -517,6 +532,9 @@ class AppWindow:
             self.list_ai_history.insert("end", f"Report {index}: {preview}")
 
         if not self.history_order:
+            self.text_ai_history_detail.config(state="normal")
+            self.text_ai_history_detail.delete("1.0", "end")
+            self.text_ai_history_detail.config(state="disabled")
             return
         if selected_id not in self.history_entries:
             selected_id = self.history_order[-1]
@@ -525,6 +543,44 @@ class AppWindow:
         self.list_ai_history.activate(selected_index)
         self.list_ai_history.see(selected_index)
         self.show_selected_history()
+
+    def remove_selected_history(self):
+        selection = self.list_ai_history.curselection()
+        if not selection:
+            messagebox.showinfo(
+                "No history selected",
+                "Select a history entry to remove.",
+                parent=self.root,
+            )
+            return
+
+        history_id = self.history_order[selection[0]]
+        if not messagebox.askyesno(
+            "Remove history",
+            "Remove the selected AI history entry?",
+            parent=self.root,
+        ):
+            return
+
+        if self.history_save_flags.get(history_id, False):
+            try:
+                self.history_store.delete(history_id)
+            except (OSError, sqlite3.Error) as error:
+                messagebox.showerror(
+                    "History could not be removed",
+                    f"The selected history could not be removed: {error}",
+                    parent=self.root,
+                )
+                return
+
+        selected_index = selection[0]
+        self.history_order.remove(history_id)
+        del self.history_entries[history_id]
+        self.history_save_flags.pop(history_id, None)
+        next_selected_id = None
+        if self.history_order:
+            next_selected_id = self.history_order[min(selected_index, len(self.history_order) - 1)]
+        self._refresh_history_list(next_selected_id)
 
     def show_selected_history(self, _event=None):
         selection = self.list_ai_history.curselection()
@@ -553,8 +609,15 @@ class AppWindow:
         self.text_status_description.config(state="disabled")
 
     # sprint 4
-    def show_test_case(self, test_case: str, the_bug: Bug_Report):
+    def show_test_case(self, the_bug: Bug_Report | None):
+        if the_bug is None:
+            messagebox.showwarning(
+                "No bug report",
+                "Submit a bug report before requesting a test case.",
+                parent=self.root,
+            )
+            return
 
-        test_case_window = TestCaseWindow(the_bug)
+        TestCaseWindow(the_bug)
 
 
