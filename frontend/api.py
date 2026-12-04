@@ -2,6 +2,8 @@ import os
 import time
 import requests
 
+from project_folder import find_python_files, outline
+
 API_BASE = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")  # set BACKEND_URL if the backend is on another computer
 
 def relative_names(paths: list) -> list:
@@ -40,6 +42,29 @@ def _raise_for_status(resp):
         resp.raise_for_status()
     else:
         raise RuntimeError(message)
+
+def get_ai_status() -> str:
+    """Which AI would answer now: "remote", "local", "mock" or "unavailable"."""
+    resp = requests.get(f"{API_BASE}/ai", timeout=20)
+    _raise_for_status(resp)
+    return resp.json()["ai"]
+
+def select_files(folder: str, description: str, error_output: str, timeout: float = 450.0) -> list:
+    """Ask the AI which files in a project folder are relevant to the bug. Returns their paths."""
+    paths = {p.relative_to(folder).as_posix(): p for p in find_python_files(folder)}
+    if not paths:
+        raise ValueError("There are no Python files in that folder.")
+    payload = {
+        "description": description,
+        "error_output": error_output,
+        "files": [{"path": name, "content": outline(path)} for name, path in paths.items()],
+    }
+    resp = requests.post(f"{API_BASE}/files/select", json=payload, timeout=timeout)
+    _raise_for_status(resp)
+    chosen = resp.json()["files"]
+    if not chosen:
+        raise RuntimeError("The AI didn't find any relevant files. Attach them yourself with Attach files.")
+    return [paths[name].as_posix() for name in chosen]
 
 def post_bug(the_bug) -> str:
     """Send the bug report (description, error output, attached files), return its bug id."""
@@ -93,3 +118,9 @@ def get_test_case(bug_id: str, timeout: float = 450.0) -> str:
     resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=timeout)
     _raise_for_status(resp)
     return resp.json()["test_case"]
+
+def generate_test_code(bug_id: str, suggestion: str, timeout: float = 450.0) -> str:
+    """Ask the AI to turn its suggested test case into a pytest file."""
+    resp = requests.post(f"{API_BASE}/test/{bug_id}/code", json={"suggestion": suggestion}, timeout=timeout)
+    _raise_for_status(resp)
+    return resp.json()["code"]

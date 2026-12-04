@@ -11,6 +11,7 @@ class AutoProvider(LLMProvider):
 
     def __init__(self, providers: list[LLMProvider]):
         self.providers = providers
+        self.failed = set()     # providers that were reachable but failed to answer last time
 
     def generate(self, prompt: str, json_schema: dict | None = None) -> str:
         for provider in self.providers:
@@ -18,7 +19,17 @@ class AutoProvider(LLMProvider):
                 reply = provider.generate(prompt, json_schema=json_schema)
             except LLMError as e:
                 log.warning("%s unavailable: %s", provider.name, e)
+                self.failed.add(provider)
             else:
                 log.info("Answered by %s", provider.name)
+                self.failed.discard(provider)
                 return reply
         raise LLMError("AI is unavailable. Connect to the campus network/VPN or start Ollama, then try again.")
+
+    def active(self) -> LLMProvider | None:
+        for provider in self.providers:
+            if not provider.active():
+                self.failed.discard(provider)   # it was only offline, so trust it once it's back
+            elif provider not in self.failed:
+                return provider
+        return None

@@ -3,9 +3,10 @@ from tkinter import messagebox, filedialog
 from queue import Empty, Queue
 import sqlite3
 from threading import Thread
+import time
 from typing import Literal
 import uuid
-from api import post_bug, get_AI_response, post_decision, relative_names
+from api import post_bug, get_AI_response, get_ai_status, post_decision, relative_names, select_files
 from fix_validator import validate_fix
 from lib.model import Bug_Report
 from history_store import HistoryStore
@@ -21,6 +22,15 @@ TEST_VERDICTS = {
     "inconclusive": "Inconclusive: no test failed before the fix, so these tests don't show that it works",
 }
 
+# Text and color of the indicator for each AI status.
+AI_STATUS = {
+    "remote": ("Remote AI (instructor's service)", "#1e6b34"),
+    "local": ("Local AI (Ollama)", "#1a5fb4"),
+    "mock": ("Mock AI (sample answers only)", "#8a5a00"),
+    "unavailable": ("AI is unavailable", "#a1260d"),
+    "no backend": ("Can't reach the backend", "#a1260d"),
+}
+
 
 class AppWindow:
     """GUI for a debugging assistant: describe a bug, get an AI diagnosis."""
@@ -30,6 +40,9 @@ class AppWindow:
         root.title("Debugging Application")
         root.geometry("1400x900")
         self.save_history_var = tk.BooleanVar(value=False)
+
+        self.label_ai_status = tk.Label(root, text="Checking the AI...", anchor="e", fg="#555555")
+        self.label_ai_status.pack(fill="x", padx=10)
 
         main_frame = tk.Frame(root)
         main_frame.pack(fill="both", expand=True)
@@ -151,12 +164,15 @@ class AppWindow:
         file_button_frame = tk.Frame(file_frame)
         file_button_frame.grid(row=2, column=0, columnspan=2, padx=5, pady=5, sticky="w")
         tk.Button(file_button_frame, text="Attach files", command=self.retrieve_file).pack(side="left", padx=5)
+        self.button_attach_folder = tk.Button(file_button_frame, text="Attach folder", command=self.attach_folder)
+        self.button_attach_folder.pack(side="left", padx=5)
         tk.Button(file_button_frame, text="Remove selected", command=self.remove_selected_files).pack(side="left", padx=5)
         tk.Button(file_button_frame, text="Clear files", command=self.clear_files).pack(side="left", padx=5)
 
         button_frame = tk.Frame(bug_description_frame)
         button_frame.grid(row=2, column=0, columnspan=2, pady=5)
-        tk.Button(button_frame, text="Submit bug", command=self.submit_bug).pack(side="left", padx=5)
+        self.button_submit = tk.Button(button_frame, text="Submit bug", command=self.submit_bug)
+        self.button_submit.pack(side="left", padx=5)
 
         self.attached_file = []
         self.root = root
@@ -186,6 +202,7 @@ class AppWindow:
         self.current_history_id = None
         self.refresh_file_list()
         root.after(50, self._process_ui_updates)
+        Thread(target=self._watch_ai_status, daemon=True).start()
         root.mainloop()
 
     # ---------------- interaction ----------------
@@ -331,52 +348,85 @@ class AppWindow:
         editors[0][1].focus_set()
 
     def test_fix(self):
-        """Run the user's test files on the original code and on the fixed code."""
-        the_bug, history_id = self.current_bug, self.current_history_id
-        if not the_bug.get_files():
-            messagebox.showinfo("No source files", "This report has no attached files, so there is no "
-                                "code to test. Attach the source files and submit the bug again.",
-                                parent=self.root)
-            return
+        """Let the user choose test files to run on the original code and on the fixed code."""
         test_paths = filedialog.askopenfilenames(title="Choose the pytest files to run",
                                                  filetypes=[("Python files", "*.py")])
-        if not test_paths:
-            return
-        self.button_test_fix.config(state="disabled")
-        self.set_status("Running your tests on the original code and the fixed code...")
-        Thread(target=self._process_test_fix, args=(the_bug, history_id, list(test_paths)),
-               daemon=True).start()
+        if test_paths:
+            self.run_tests(self.current_bug, self.current_history_id, list(test_paths))
 
-    def _process_test_fix(self, the_bug: Bug_Report, history_id: str, test_paths: list):
+    def run_tests(self, the_bug: Bug_Report, history_id: str, test_paths: list = (),
+                  test_code: str = "", on_done=None):
+        """Test the fix with the user's test files, or with test_code written by the AI.
+
+        on_done(message) is called with the outcome, for windows that show it themselves.
+        """
         fix = the_bug.get_current_fix()
-        results = error = None
-        try:
-            results = validate_fix(the_bug.get_files(), test_paths, fix)
-        except Exception as e:
-            error = e
-        self.ui_updates.put(lambda: self.finish_test_fix(the_bug, history_id, fix, results, error))
+        if the_bug is self.current_bug:
+            self.button_test_fix.config(state="disabled")
+        self.set_status("Running the tests on the original code and the fixed code...")
+
+        def finish(results, error):
+            message = self.finish_test_fix(the_bug, history_id, fix, results, error)
+            if on_done:
+                on_done(message)
+            elif error:
+                messagebox.showerror("Fix not tested", message, parent=self.root)
+
+        def work():
+            results = validate_fix(the_bug.get_files(), test_paths, fix, test_code=test_code)
+            if test_code:
+                results["summary"] += " (AI-written test)"
+            return results
+
+        self.run_in_background(work, finish)
 
     def finish_test_fix(self, the_bug: Bug_Report, history_id: str, fix: list,
-                        results: dict | None, error: Exception | None):
+                        results: dict | None, error: Exception | None) -> str:
+        """Record and show the results. Returns a message describing the outcome."""
         is_current = the_bug is self.current_bug
         if is_current:
             self.button_test_fix.config(state="normal")
         if error:
             self.set_status("The fix could not be tested.")
-            messagebox.showerror("Fix not tested", str(error), parent=self.root)
-            return
+            return str(error)
         if fix is not the_bug.get_current_fix():
-            self.set_status("The fix changed while the tests were running. Test it again.")
-            return
+            message = "The fix changed while the tests were running. Test it again."
+            self.set_status(message)
+            return message
+
         the_bug.set_test_results(results)
         if the_bug.get_decision():
             self.save_decision_to_history(the_bug, history_id)
+        message = f"{TEST_VERDICTS[results['verdict']]}. {results['summary']}."
         if is_current:
             self.load_AI_response(the_bug)
             self.text_ai_description.see('end')
-            self.set_status(f"{TEST_VERDICTS[results['verdict']]}. {results['summary']}.")
+            self.set_status(message)
+        return message
 
     # ---------------- helpers ----------------
+
+    def run_in_background(self, work, done):
+        """Run work() in a thread, then call done(result, error) on the UI thread."""
+        def run():
+            result = error = None
+            try:
+                result = work()
+            except Exception as e:
+                error = e
+            self.ui_updates.put(lambda: done(result, error))
+
+        Thread(target=run, daemon=True).start()
+
+    def _watch_ai_status(self):
+        while True:
+            try:
+                status = get_ai_status()
+            except Exception:
+                status = "no backend"
+            text, color = AI_STATUS[status]
+            self.ui_updates.put(lambda t=text, c=color: self.label_ai_status.config(text=f"\u25cf {t}", fg=c))
+            time.sleep(15)
 
     def _process_ui_updates(self):
         self.root.after(50, self._process_ui_updates)
@@ -562,6 +612,34 @@ class AppWindow:
 
             print(self.attached_file)
 
+    def attach_folder(self):
+        """Let the AI choose the files in a project folder that are relevant to the bug."""
+        description = self.entry_bug_description.get('1.0', 'end').strip()
+        if not description:
+            messagebox.showinfo("Describe the bug first", "Describe the bug first, so the AI can tell "
+                                "which files are relevant.", parent=self.root)
+            return
+        folder = filedialog.askdirectory(title="Choose the project folder")
+        if not folder:
+            return
+        error_output = self.entry_error_output.get('1.0', 'end').strip()
+        self.button_attach_folder.config(state="disabled")
+        self.button_submit.config(state="disabled")     # the files aren't attached yet
+        self.set_status("The AI is choosing the relevant files...")
+        self.run_in_background(lambda: select_files(folder, description, error_output), self.finish_attach_folder)
+
+    def finish_attach_folder(self, paths: list | None, error: Exception | None):
+        self.button_attach_folder.config(state="normal")
+        self.button_submit.config(state="normal")
+        if error:
+            self.set_status("No files were attached.")
+            messagebox.showerror("Files not attached", str(error), parent=self.root)
+            return
+        self.attached_file.extend(p for p in paths if p not in self.attached_file)
+        self.refresh_file_list()
+        self.set_status(f"The AI chose {len(paths)} file{'s' if len(paths) != 1 else ''}. "
+                        "Check the list under File Information, then submit the bug.")
+
     def remove_selected_files(self):
         selected = set(self.list_files.curselection())
         self.attached_file = [p for i, p in enumerate(self.attached_file) if i not in selected]
@@ -709,6 +787,6 @@ class AppWindow:
             )
             return
 
-        TestCaseWindow(the_bug)
+        self.test_case_window = TestCaseWindow(self, the_bug, self.current_history_id)
 
 

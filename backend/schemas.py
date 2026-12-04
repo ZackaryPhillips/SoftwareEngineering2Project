@@ -21,7 +21,7 @@ class BugReport:
     files: list[SourceFile] = field(default_factory=list)
 
     @classmethod
-    def from_json(cls, data) -> "BugReport":
+    def from_json(cls, data, max_files: int = config.MAX_FILES) -> "BugReport":
         if not isinstance(data, dict):
             raise ValidationError("Request body must be a JSON object.")
 
@@ -36,8 +36,8 @@ class BugReport:
         raw_files = data.get("files") or []
         if not isinstance(raw_files, list):
             raise ValidationError("'files' must be a list.")
-        if len(raw_files) > config.MAX_FILES:
-            raise ValidationError(f"Too many files (max {config.MAX_FILES}).")
+        if len(raw_files) > max_files:
+            raise ValidationError(f"Too many files (max {max_files}).")
 
         files = []
         for f in raw_files:
@@ -95,6 +95,14 @@ DIAGNOSIS_SCHEMA = {
     },
     "required": ["summary", "explanation", "suspected_locations", "proposed_fix", "confidence"],
 }
+
+
+def file_selection_schema(paths: list[str]) -> dict:
+    return {
+        "type": "object",
+        "properties": {"files": {"type": "array", "items": {"type": "string", "enum": paths}}},
+        "required": ["files"],
+    }
 
 
 TEST_CASE_SCHEMA = {

@@ -44,12 +44,16 @@ class ValidationError(Exception):
     """Raised when the fix can't be tested, with a message for the user."""
 
 
-def validate_fix(source_paths: list, test_paths: list, fixes: list, timeout: float = TIMEOUT) -> dict:
-    """Run the tests before and after applying the fix.
+def validate_fix(source_paths: list, test_paths: list, fixes: list, timeout: float = TIMEOUT,
+                 test_code: str = "") -> dict:
+    """Run the tests before and after applying the fix. test_code is an extra test file that isn't saved anywhere.
 
     Returns {"verdict": "verified" | "not verified" | "inconclusive", "summary": str,
              "tests": [{"name", "before", "after", "message"}]}.
     """
+    if not source_paths:
+        raise ValidationError("This report has no attached files, so there is no code to test. "
+                              "Attach the source files and submit the bug again.")
     if importlib.util.find_spec("pytest") is None:
         raise ValidationError("pytest isn't installed. Run: python -m pip install pytest")
 
@@ -64,6 +68,9 @@ def validate_fix(source_paths: list, test_paths: list, fixes: list, timeout: flo
 
     # The fix may not touch the tests: both runs have to use the same ones.
     tests = [names[p] for p in test_paths]
+    if test_code:
+        tests.append("test_generated.py")
+        files["test_generated.py"] = test_code
     sources = {name: text for name, text in files.items() if name not in tests}
     fixed = {**files, **apply_fix(sources, fixes)}
 

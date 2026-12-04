@@ -10,7 +10,9 @@ from flask import Flask, jsonify, request
 import config
 from llm import LLMProvider, get_provider
 from prompts import build_prompt, format_diagnosis, parse_diagnosis, build_test_prompt, parse_test_case # sprint 4 - tim
+from prompts import build_selection_prompt, build_test_code_prompt, parse_selection, parse_test_code
 from schemas import DECISIONS, DIAGNOSIS_SCHEMA, BugReport, ValidationError, TEST_CASE_SCHEMA # sprint 4 - tim
+from schemas import file_selection_schema
 from store import BugStore
 
 log = logging.getLogger(__name__)
@@ -35,6 +37,27 @@ def create_app(provider: LLMProvider | None = None) -> Flask:
     @app.get("/health")
     def health():
         return jsonify(status="ok", provider=provider.name)
+
+    @app.get("/ai")
+    def ai_status():
+        active = provider.active()
+        return jsonify(ai=active.kind if active else "unavailable")
+
+    @app.post("/files/select")
+    def select_files():
+        try:
+            report = BugReport.from_json(request.get_json(silent=True), max_files=config.MAX_FOLDER_FILES)
+        except ValidationError as e:
+            return jsonify(error=str(e)), 400
+
+        paths = [f.path for f in report.files]
+        try:
+            raw = provider.generate(build_selection_prompt(report, config.MAX_FILES),
+                                    json_schema=file_selection_schema(paths))
+        except Exception as e:
+            log.exception("Choosing files failed")
+            return jsonify(error=str(e)), 502
+        return jsonify(files=parse_selection(raw, paths, config.MAX_FILES))
 
     @app.post("/bugs")
     def create_bug():
@@ -92,7 +115,22 @@ def create_app(provider: LLMProvider | None = None) -> Flask:
             log.exception("Test case request failed for bug %s", bug_id)
             return jsonify(error=str(e)), 502
         return jsonify(bug_id=bug_id, test_case=parse_test_case(raw))
-    
+
+    @app.post("/test/<bug_id>/code")
+    def generate_test(bug_id):
+        bug = store.get(bug_id)
+        if bug is None:
+            return jsonify(error="Bug not found."), 404
+
+        suggestion = str((request.get_json(silent=True) or {}).get("suggestion", ""))
+        try:
+            # Plain text: models make more mistakes when code has to be quoted inside JSON.
+            raw = provider.generate(build_test_code_prompt(bug["report"], suggestion))
+        except Exception as e:
+            log.exception("Test file request failed for bug %s", bug_id)
+            return jsonify(error=str(e)), 502
+        return jsonify(bug_id=bug_id, code=parse_test_code(raw))
+
     return app
 
 

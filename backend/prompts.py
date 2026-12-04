@@ -32,8 +32,27 @@ Reply with ONLY a JSON object (no markdown, no text before or after it) in this 
 """
 
 
-def build_prompt(report: BugReport) -> str:
-    parts = [INSTRUCTIONS, "## Bug description", report.description]
+SELECT_INSTRUCTIONS = """You are a debugging assistant for Python programs.
+Below are a bug report and an outline of every file in the project. Choose the files you would
+need to read to find and fix the bug, most relevant first. Choose only files that matter, and no more than {limit}.
+
+Reply with ONLY a JSON object (no markdown, no text before or after it) in this format:
+{{"files": ["path", "path"]}}
+"""
+
+TEST_CODE_INSTRUCTIONS = """You are a debugging assistant for Python programs.
+Write a pytest file for the bug report below, based on the suggested test.
+- At least one test must fail because of the bug and pass once it is fixed.
+- At least one test must check related behavior that already works.
+- Take the expected results from the bug description, not from what the buggy code does.
+- Import the code under test. Do not copy it into the test file.
+
+Reply with ONLY the Python code of the test file.
+"""
+
+
+def _report_parts(report: BugReport) -> list[str]:
+    parts = ["## Bug description", report.description]
 
     if report.error_output.strip():
         parts += ["## Error output / stack trace", report.error_output]
@@ -43,9 +62,27 @@ def build_prompt(report: BugReport) -> str:
         numbered = "\n".join(f"{i:4d} | {line}"
                              for i, line in enumerate(f.content.splitlines(), start=1))
         parts += [f"## File: {f.path}", numbered]
+    return parts
 
-    parts.append("## Your JSON response")
+
+def build_prompt(report: BugReport) -> str:
+    return "\n\n".join([INSTRUCTIONS, *_report_parts(report), "## Your JSON response"])
+
+
+def build_selection_prompt(report: BugReport, limit: int) -> str:
+    """Ask which files matter. The report's file contents are outlines, not full source code."""
+    parts = [SELECT_INSTRUCTIONS.format(limit=limit), "## Bug description", report.description]
+    if report.error_output.strip():
+        parts += ["## Error output / stack trace", report.error_output]
+    parts += ["## Project files", "\n".join(f"{f.path}: {f.content}" for f in report.files),
+              "## Your JSON response"]
     return "\n\n".join(parts)
+
+
+def parse_selection(raw: str, paths: list[str], limit: int) -> list[str]:
+    """Extract the chosen files from the model's reply, ignoring any that don't exist."""
+    chosen = (_extract_json(raw) or {}).get("files")
+    return [p for p in dict.fromkeys(map(str, chosen)) if p in paths][:limit] if isinstance(chosen, list) else []
 
 
 def parse_diagnosis(raw: str) -> dict:
@@ -136,16 +173,18 @@ def _list_of_dicts(value) -> list:
 
 # sprint 4 - tim
 def build_test_prompt(report: BugReport) -> str:
-    parts = [TEST_INSTRUCTIONS, "## Bug description", report.description]
+    return "\n\n".join([TEST_INSTRUCTIONS, *_report_parts(report), "## Your JSON response"])
 
-    if report.error_output.strip():
-        parts += ["## Error output / stack trace", report.error_output]
 
-    for f in report.files:
-        # Line numbers help the model point at specific locations.
-        numbered = "\n".join(f"{i:4d} | {line}"
-                             for i, line in enumerate(f.content.splitlines(), start=1))
-        parts += [f"## File: {f.path}", numbered]
+def build_test_code_prompt(report: BugReport, suggestion: str) -> str:
+    modules = [f"{f.path}: from {f.path[:-3].replace('/', '.')} import ..."
+               for f in report.files if f.path.endswith(".py")]
+    return "\n\n".join([TEST_CODE_INSTRUCTIONS, *_report_parts(report),
+                        "## How to import each file", "\n".join(modules),
+                        "## Suggested test", suggestion, "## Your Python code"])
 
-    parts.append("## Your JSON response")
-    return "\n\n".join(parts)
+
+def parse_test_code(raw: str) -> str:
+    """Extract the code from the model's reply, which is often inside a markdown fence."""
+    fenced = re.search(r"```[a-z]*\n(.*?)```", raw, re.DOTALL)
+    return (fenced.group(1) if fenced else raw).strip() + "\n"
