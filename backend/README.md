@@ -18,6 +18,7 @@ python app.py               # serves on http://127.0.0.1:8000
 | `mock`   | Canned response | Default. No network or setup needed. |
 | `cmsai`  | Instructor AI service at `http://cmsai:8000/generate/` | Must be on the campus network/VPN. Plain-text API, so the JSON reply is requested in the prompt and parsed best-effort. |
 | `ollama` | Local model via [Ollama](https://ollama.com) | Install Ollama, then `ollama pull qwen2.5-coder:7b` (or set `OLLAMA_MODEL`). Output is constrained to the diagnosis JSON schema. |
+| `auto`   | `cmsai`, then `ollama` if it can't answer | Reports "AI is unavailable" if neither works. |
 
 ## API
 

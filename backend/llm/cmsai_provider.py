@@ -3,6 +3,8 @@ import requests
 
 from llm.base import LLMError, LLMProvider
 
+CONNECT_TIMEOUT = 5  # seconds; fail fast when off the campus network
+
 
 class CmsaiProvider(LLMProvider):
     name = "cmsai"
@@ -17,14 +19,14 @@ class CmsaiProvider(LLMProvider):
         try:
             resp = requests.post(self.url,
                                  json={"prompt": prompt, "max_tokens": self.max_tokens},
-                                 timeout=self.timeout)
+                                 timeout=(CONNECT_TIMEOUT, self.timeout))
             resp.raise_for_status()
             return resp.json()["response"]
-        except requests.exceptions.Timeout:
-            raise LLMError(f"cmsai service timed out after {self.timeout}s.")
-        except requests.exceptions.ConnectionError:
+        except requests.exceptions.ConnectionError:  # includes connect timeouts
             raise LLMError(f"Could not reach cmsai service at {self.url}. "
                            "Are you on the campus network/VPN?")
+        except requests.exceptions.Timeout:
+            raise LLMError(f"cmsai service timed out after {self.timeout}s.")
         except requests.exceptions.RequestException as e:
             raise LLMError(f"cmsai request failed: {e}")
         except (ValueError, KeyError) as e:

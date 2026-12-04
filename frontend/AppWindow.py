@@ -356,7 +356,8 @@ class AppWindow:
         self, history_id: str, description: str, error: Exception
     ):
         self.update_history(history_id, description, f"Diagnosis failed: {error}")
-        self.show_submission_error(self._submission_error_message(error))
+        # The AI failed, not the report, so skip the advice on writing a better one.
+        self.show_submission_error(str(error))
 
     def finish_submission(
         self, the_bug: Bug_Report, description: str, history_id: str
@@ -494,6 +495,9 @@ class AppWindow:
         )
 
     def update_history(self, bug_id: str, description: str, ai_response: str, decision: str = ""):
+        if bug_id not in self.history_save_flags:
+            return  # the user removed this entry, so later updates shouldn't bring it back
+
         is_new = bug_id not in self.history_entries
         if is_new:
             self.history_order.append(bug_id)
