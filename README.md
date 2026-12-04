@@ -10,7 +10,26 @@ The app has two parts:
 
 Both can run on one computer, or the backend can run on a server.
 
+## Run the packaged app (Windows)
+
+If you have the `AI-Debugger` folder, you don't need to install anything:
+1. Open the folder and double-click **Start.bat**. Windows may warn that the app is from an unknown publisher. If so, click **More info**, then **Run anyway**.
+2. The app opens, along with a minimized backend window. Close both when you're done.
+
+The settings are in the `.env` file in that folder. [Choose the AI](#choose-the-ai) explains them.
+
+Testing a fix also needs Python with pytest. Install [Python](https://www.python.org/downloads/), tick **Add python.exe to PATH**, then run `python -m pip install pytest`.
+
+To build the folder yourself, install Python, then run these commands in the project folder. The result is in `dist/AI-Debugger`.
+```
+python -m pip install pyinstaller -r backend/requirements.txt -r frontend/requirements.txt
+python -m PyInstaller package.spec
+```
+
 ## Install and run on one computer
+
+Use these steps to run the app from its source code.
+
 
 You need **Python 3.10 or newer**. The app was tested on Windows 11 with Python 3.12.
 
