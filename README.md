@@ -113,7 +113,7 @@ The backend has no login, so run it only on a network you trust.
 3. Attach the related source files, up to 10. Click **Attach files** to choose them yourself, or **Attach folder** to let the AI choose them from a project folder. Check the list before you submit.
 4. Click **Submit bug**. The AI's explanation and suggested fix appear under **AI Response**, with the original code in red and the replacement in green.
 5. Click **Test fix** and choose one or more [pytest](https://docs.pytest.org) files. The app runs your tests on the original code and on the fixed code, then shows which tests were fixed, still fail or were broken. A fix is only marked as verified if a failing test now passes and no test fails.
-6. Click **Accept fix**, **Reject fix** or **Modify fix** to record your decision. The app doesn't change your files, so copy the fix into your code yourself.
+6. Click **Accept fix**, **Reject fix** or **Modify fix** to record your decision. The app doesn't change your files, so click **Copy fix** and paste the new code into your file yourself.
 7. Click **Request Test Case** for a suggested way to test the fix. From there, **Generate test file** has the AI write the test, which you can edit, run on the fix or save. The AI can get tests wrong too, so read the test before relying on it.
 
 Past reports are listed under **AI History**. To keep a report after closing the app, tick **Save new AI history locally** before you submit it.

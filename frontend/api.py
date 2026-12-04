@@ -68,7 +68,6 @@ def select_files(folder: str, description: str, error_output: str, timeout: floa
 
 def post_bug(the_bug) -> str:
     """Send the bug report (description, error output, attached files), return its bug id."""
-    print('post_bug() method invoked')
     payload = {
         "description": the_bug.get_bug_description(),
         "error_output": the_bug.get_error_output(),
@@ -85,7 +84,6 @@ def get_AI_response(bug_id: str, poll_interval: float = 2.0, timeout: float = 45
     Returns {"answer": plain-text diagnosis, "diagnosis": structured diagnosis with
     summary, explanation, suspected_locations, proposed_fix, confidence, parse_error}.
     """
-    print('get_AI_response() method invoked')
     deadline = time.time() + timeout
     while time.time() < deadline:
         resp = requests.get(f"{API_BASE}/bugs/{bug_id}/response", timeout=10)
@@ -103,7 +101,6 @@ def post_decision(bug_id: str, decision: str, edited_fix: list | None = None):
 
     For "modify", edited_fix is the user's version: [{file, original, replacement}].
     """
-    print('post_decision() method invoked')
     payload = {"decision": decision}
     if edited_fix is not None:
         payload["edited_fix"] = edited_fix
@@ -114,7 +111,6 @@ def post_decision(bug_id: str, decision: str, edited_fix: list | None = None):
 # sprint 4 - tim
 def get_test_case(bug_id: str, timeout: float = 450.0) -> str:
     """Ask the AI for a test case. Waits for the reply, so the timeout matches get_AI_response()."""
-    print('get_test_case() method invoked')
     resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=timeout)
     _raise_for_status(resp)
     return resp.json()["test_case"]

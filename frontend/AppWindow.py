@@ -39,6 +39,7 @@ class AppWindow:
         root = tk.Tk()
         root.title("Debugging Application")
         root.geometry("1400x900")
+        root.minsize(1000, 640)
         self.save_history_var = tk.BooleanVar(value=False)
 
         self.label_ai_status = tk.Label(root, text="Checking the AI...", anchor="e", fg="#555555")
@@ -48,13 +49,18 @@ class AppWindow:
         main_frame.pack(fill="both", expand=True)
         main_frame.grid_rowconfigure(0, weight=3)
         main_frame.grid_rowconfigure(1, weight=1)
-        main_frame.grid_columnconfigure(0, weight=1)
+        main_frame.grid_columnconfigure(0, weight=3, uniform="main")
+        main_frame.grid_columnconfigure(1, weight=2, uniform="main")
+
+        # Text boxes ask for little space and stretch to fill what's there, so buttons are never cut off.
 
         # --- AI response area (read-only) ---
         ai_response_frame = tk.LabelFrame(main_frame, text="AI Response")
         ai_response_frame.grid(row=0, column=0, padx=5, pady=5, sticky="nsew")
+        ai_response_frame.grid_rowconfigure(0, weight=1)
+        ai_response_frame.grid_columnconfigure(0, weight=1)
 
-        self.text_ai_description = tk.Text(ai_response_frame, width=100, height=30,
+        self.text_ai_description = tk.Text(ai_response_frame, width=40, height=8,
                                            state="disabled", wrap="word")
         self.text_ai_description.grid(row=0, column=0, padx=(5, 0), pady=5, sticky="nsew")
         ai_scrollbar = tk.Scrollbar(ai_response_frame, command=self.text_ai_description.yview)
@@ -76,15 +82,15 @@ class AppWindow:
                                                background="#e6f4ea", lmargin1=10, lmargin2=10)
 
         ai_status_frame = tk.LabelFrame(ai_response_frame, text="Status")
-        ai_status_frame.grid(row=1, column=0, padx=5, pady=5, sticky="nsew")
+        ai_status_frame.grid(row=1, column=0, columnspan=2, padx=5, pady=5, sticky="ew")
 
-        self.text_status_description = tk.Text(ai_status_frame, width=100, height=2,
+        self.text_status_description = tk.Text(ai_status_frame, width=40, height=2,
                                            state="disabled", wrap="word")
-        self.text_status_description.grid(row=0, column=0, padx=5, pady=5, sticky="nsew")
+        self.text_status_description.pack(fill="x", padx=5, pady=5)
 
         # Enabled once a diagnosis is shown; the developer makes the final call on the fix.
         decision_frame = tk.Frame(ai_response_frame)
-        decision_frame.grid(row=2, column=0, pady=5)
+        decision_frame.grid(row=2, column=0, columnspan=2, pady=5)
         self.button_accept = tk.Button(decision_frame, text="Accept fix", state="disabled",
                                        command=lambda: self.decide("accept"))
         self.button_accept.pack(side="left", padx=5)
@@ -98,6 +104,10 @@ class AppWindow:
         self.button_test_fix = tk.Button(decision_frame, text="Test fix", state="disabled",
                                          command=self.test_fix)
         self.button_test_fix.pack(side="left", padx=5)
+
+        self.button_copy_fix = tk.Button(decision_frame, text="Copy fix", state="disabled",
+                                         command=self.copy_fix)
+        self.button_copy_fix.pack(side="left", padx=5)
 
         # sprint 4
         self.button_test_case = tk.Button(decision_frame, text="Request Test Case", state="disabled",
@@ -115,7 +125,7 @@ class AppWindow:
             text="Save new AI history locally",
             variable=self.save_history_var,
         ).grid(row=0, column=0, columnspan=2, padx=5, sticky="w")
-        self.list_ai_history = tk.Listbox(ai_history_frame, width=60, height=10,
+        self.list_ai_history = tk.Listbox(ai_history_frame, width=30, height=4,
                                           activestyle="dotbox")
         self.list_ai_history.grid(row=1, column=0, padx=(5, 0), pady=5, sticky="nsew")
         history_scrollbar = tk.Scrollbar(ai_history_frame, command=self.list_ai_history.yview)
@@ -129,7 +139,7 @@ class AppWindow:
             text="Remove selected",
             command=self.remove_selected_history,
         ).pack(side="left", padx=5)
-        self.text_ai_history_detail = tk.Text(ai_history_frame, width=60, height=20,
+        self.text_ai_history_detail = tk.Text(ai_history_frame, width=30, height=4,
                                               state="disabled", wrap="word")
         self.text_ai_history_detail.grid(row=3, column=0, columnspan=2, padx=5, pady=5,
                                          sticky="nsew")
@@ -137,15 +147,17 @@ class AppWindow:
         # --- Bug input area ---
         bug_description_frame = tk.LabelFrame(main_frame, text="Bug Description")
         bug_description_frame.grid(row=1, column=0, padx=5, pady=5, sticky="nsew")
+        bug_description_frame.grid_rowconfigure(1, weight=1)
+        bug_description_frame.grid_columnconfigure((0, 1), weight=1, uniform="input")
         tk.Label(bug_description_frame, text="What's wrong?", anchor="w").grid(
             row=0, column=0, padx=5, sticky="w")
         tk.Label(bug_description_frame, text="Error output / stack trace (optional)", anchor="w").grid(
             row=0, column=1, padx=5, sticky="w")
-        self.entry_bug_description = tk.Text(bug_description_frame, width=50, height=9,
+        self.entry_bug_description = tk.Text(bug_description_frame, width=20, height=6,
                                              wrap="word")
         self.entry_bug_description.grid(row=1, column=0, padx=5, pady=(0, 5), sticky="nsew")
         # Fixed-width font so tracebacks keep their indentation.
-        self.entry_error_output = tk.Text(bug_description_frame, width=50, height=9,
+        self.entry_error_output = tk.Text(bug_description_frame, width=20, height=6,
                                           wrap="word", font="TkFixedFont")
         self.entry_error_output.grid(row=1, column=1, padx=5, pady=(0, 5), sticky="nsew")
 
@@ -155,7 +167,7 @@ class AppWindow:
         file_frame.grid_columnconfigure(0, weight=1)
         self.label_file_count = tk.Label(file_frame, anchor="w")
         self.label_file_count.grid(row=0, column=0, columnspan=2, padx=5, sticky="ew")
-        self.list_files = tk.Listbox(file_frame, width=50, height=6, selectmode="extended",
+        self.list_files = tk.Listbox(file_frame, width=30, height=4, selectmode="extended",
                                      activestyle="none")
         self.list_files.grid(row=1, column=0, padx=(5, 0), pady=5, sticky="nsew")
         file_scrollbar = tk.Scrollbar(file_frame, command=self.list_files.yview)
@@ -198,6 +210,7 @@ class AppWindow:
                 parent=root,
             )
         self._refresh_history_list()
+        self.show_welcome()
         self.current_bug = None         # the bug whose diagnosis is on screen
         self.current_history_id = None
         self.refresh_file_list()
@@ -217,6 +230,7 @@ class AppWindow:
             messagebox.showwarning("Empty", "Please describe the bug first.")
             return
 
+        self.set_input_buttons("disabled")
         history_id = uuid.uuid4().hex
         self.history_save_flags[history_id] = self.save_history_var.get()
         description = the_bug.get_bug_description()
@@ -347,6 +361,14 @@ class AppWindow:
         self.modify_dialog, self.modify_editors, self.modify_save = dialog, editors, save
         editors[0][1].focus_set()
 
+    def copy_fix(self):
+        """Copy the replacement code, so the user can paste it into their own file."""
+        fixes = self.current_bug.get_current_fix()
+        self.root.clipboard_clear()
+        self.root.clipboard_append("\n\n".join(fix.get("replacement", "").rstrip() for fix in fixes))
+        self.set_status("Replacement code copied. Paste it over the original code in "
+                        + ", ".join(dict.fromkeys(fix.get("file", "your file") for fix in fixes)) + ".")
+
     def test_fix(self):
         """Let the user choose test files to run on the original code and on the fixed code."""
         test_paths = filedialog.askopenfilenames(title="Choose the pytest files to run",
@@ -363,7 +385,7 @@ class AppWindow:
         fix = the_bug.get_current_fix()
         if the_bug is self.current_bug:
             self.button_test_fix.config(state="disabled")
-        self.set_status("Running the tests on the original code and the fixed code...")
+        self.set_status("Running the tests on the original code and the fixed code...", show_timer=True)
 
         def finish(results, error):
             message = self.finish_test_fix(the_bug, history_id, fix, results, error)
@@ -426,7 +448,7 @@ class AppWindow:
                 status = "no backend"
             text, color = AI_STATUS[status]
             self.ui_updates.put(lambda t=text, c=color: self.label_ai_status.config(text=f"\u25cf {t}", fg=c))
-            time.sleep(15)
+            time.sleep(2 if status == "no backend" else 15)
 
     def _process_ui_updates(self):
         self.root.after(50, self._process_ui_updates)
@@ -455,12 +477,13 @@ class AppWindow:
         self.show_submission_error(self._submission_error_message(error))
 
     def show_submission_error(self, message: str):
+        self.set_input_buttons("normal")
         self.set_status("Request failed. Your description was kept so you can edit and retry.")
         messagebox.showerror("Request failed", message)
 
     def mark_diagnosis_pending(self, history_id: str, description: str):
         self.update_history(history_id, description, "Diagnosis pending...")
-        self.set_status("Report submitted; waiting for AI diagnosis...")
+        self.set_status("Report submitted. Waiting for the AI...", show_timer=True)
 
     def finish_failed_diagnosis(
         self, history_id: str, description: str, error: Exception
@@ -481,10 +504,13 @@ class AppWindow:
         if self.attached_file == the_bug.get_files():
             self.clear_files()
         self.current_bug, self.current_history_id = the_bug, history_id
+        self.set_input_buttons("normal")
         self.set_decision_buttons("normal")
         # sprint 4: test cases stay available after the user decides on the fix
         self.button_test_case.config(state="normal")
-        self.button_test_fix.config(state="normal" if the_bug.get_proposed_fix() else "disabled")
+        fix_state = "normal" if the_bug.get_proposed_fix() else "disabled"
+        self.button_test_fix.config(state=fix_state)
+        self.button_copy_fix.config(state=fix_state)
         if the_bug.get_proposed_fix():
             self.set_status("AI response received. Review and test the suggested fix, "
                             "then accept, modify or reject it.")
@@ -522,6 +548,11 @@ class AppWindow:
         self.set_status("Your decision could not be saved. Please try again.")
         messagebox.showerror("Decision not saved", f"Request failed: {error}")
 
+    def set_input_buttons(self, state: Literal["normal", "disabled"]):
+        # Disabled while a report is being sent or files are being chosen, to prevent double submissions.
+        self.button_submit.config(state=state)
+        self.button_attach_folder.config(state=state)
+
     def set_decision_buttons(self, state: Literal["normal", "disabled"]):
         # Accept and Modify need a suggested fix; Reject is always available.
         has_fix = bool(self.current_bug and self.current_bug.get_proposed_fix())
@@ -530,9 +561,16 @@ class AppWindow:
         self.button_modify.config(state=fix_state)
         self.button_reject.config(state=state)
 
-    def load_AI_response(self, the_bug: Bug_Report):
-        print('load_AI_response() method invoked')
+    def show_welcome(self):
+        text = self.text_ai_description
+        text.config(state="normal")
+        text.insert('end', "How to fix a bug\n", "heading")
+        text.insert('end', "1. Describe the bug below, and paste any error message.\n"
+                           "2. Attach your files, or attach a folder and let the AI choose the files.\n"
+                           "3. Click Submit bug. The AI's explanation and suggested fix will appear here.\n")
+        text.config(state="disabled")
 
+    def load_AI_response(self, the_bug: Bug_Report):
         text = self.text_ai_description
         text.config(state="normal")
         text.delete('1.0', 'end')
@@ -602,15 +640,12 @@ class AppWindow:
                 text.insert('end', f"{test['message']}\n", "muted")
 
     def retrieve_file(self):
-        print('retrieve_file() method invoked')
         paths = filedialog.askopenfilenames(title="Attach source files to the bug report")
         new_paths = [p for p in paths if p not in self.attached_file]
         if new_paths:
             self.attached_file.extend(new_paths)
             self.refresh_file_list()
             self.list_files.see('end')
-
-            print(self.attached_file)
 
     def attach_folder(self):
         """Let the AI choose the files in a project folder that are relevant to the bug."""
@@ -623,14 +658,12 @@ class AppWindow:
         if not folder:
             return
         error_output = self.entry_error_output.get('1.0', 'end').strip()
-        self.button_attach_folder.config(state="disabled")
-        self.button_submit.config(state="disabled")     # the files aren't attached yet
-        self.set_status("The AI is choosing the relevant files...")
+        self.set_input_buttons("disabled")
+        self.set_status("The AI is choosing the relevant files...", show_timer=True)
         self.run_in_background(lambda: select_files(folder, description, error_output), self.finish_attach_folder)
 
     def finish_attach_folder(self, paths: list | None, error: Exception | None):
-        self.button_attach_folder.config(state="normal")
-        self.button_submit.config(state="normal")
+        self.set_input_buttons("normal")
         if error:
             self.set_status("No files were attached.")
             messagebox.showerror("Files not attached", str(error), parent=self.root)
@@ -770,12 +803,23 @@ class AppWindow:
         self.text_ai_history_detail.insert("end", details)
         self.text_ai_history_detail.config(state="disabled")
 
-    def set_status(self, status_message: str):
-        self.text_status_description.config(state="normal")
-        self.text_status_description.delete('1.0', 'end')
-        self.text_status_description.insert('end', status_message)
-        self.text_status_description.see('end')
-        self.text_status_description.config(state="disabled")
+    def set_status(self, status_message: str, show_timer: bool = False):
+        """Show a message. With show_timer, count the seconds until the next message replaces it."""
+        self.current_status = this_status = object()
+        started = time.monotonic()
+
+        def show():
+            if self.current_status is not this_status:
+                return  # a newer message replaced this one
+            seconds = f" {int(time.monotonic() - started)}s" if show_timer else ""
+            self.text_status_description.config(state="normal")
+            self.text_status_description.delete('1.0', 'end')
+            self.text_status_description.insert('end', status_message + seconds)
+            self.text_status_description.config(state="disabled")
+            if show_timer:
+                self.root.after(1000, show)
+
+        show()
 
     # sprint 4
     def show_test_case(self, the_bug: Bug_Report | None):
