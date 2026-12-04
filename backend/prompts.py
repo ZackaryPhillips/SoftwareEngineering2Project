@@ -55,14 +55,8 @@ def parse_diagnosis(raw: str) -> dict:
     fences or add commentary, so we look for the outermost {...}. If that still fails,
     the raw text is returned as the explanation so the user sees something useful.
     """
-    text = re.sub(r"```(?:json)?", "", raw)
-    start, end = text.find("{"), text.rfind("}")
-    try:
-        data = json.loads(text[start:end + 1]) if start != -1 and end > start else None
-    except json.JSONDecodeError:
-        data = None
-
-    if not isinstance(data, dict):
+    data = _extract_json(raw)
+    if data is None:
         return {
             "summary": "",
             "explanation": raw.strip(),
@@ -104,6 +98,22 @@ def format_diagnosis(d: dict) -> str:
                   "--- original", fix.get("original", ""),
                   "+++ replacement", fix.get("replacement", ""), ""]
     return "\n".join(lines)
+
+
+def _extract_json(raw: str) -> dict | None:
+    text = re.sub(r"```(?:json)?", "", raw)
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        data = json.loads(text[start:end + 1]) if start != -1 and end > start else None
+    except json.JSONDecodeError:
+        data = None
+    return data if isinstance(data, dict) else None
+
+
+def parse_test_case(raw: str) -> str:
+    """Extract the test case from the model's reply, or return the raw text if it isn't valid JSON."""
+    data = _extract_json(raw) or {}
+    return str(data.get("summary") or raw).strip()
 
 
 def _list_of_dicts(value) -> list:

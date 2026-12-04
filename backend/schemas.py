@@ -100,6 +100,7 @@ DIAGNOSIS_SCHEMA = {
 TEST_CASE_SCHEMA = {
     "type": "object",
     "properties": {
-        "summary": {"type": "string"}        
+        "summary": {"type": "string"}
     },
+    "required": ["summary"],
 }

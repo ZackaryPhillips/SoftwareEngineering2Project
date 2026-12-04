@@ -494,6 +494,9 @@ class AppWindow:
         )
 
     def update_history(self, bug_id: str, description: str, ai_response: str, decision: str = ""):
+        if bug_id not in self.history_save_flags:
+            return  # the user removed this entry, so later updates shouldn't bring it back
+
         is_new = bug_id not in self.history_entries
         if is_new:
             self.history_order.append(bug_id)
