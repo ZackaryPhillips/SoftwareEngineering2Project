@@ -87,11 +87,9 @@ def post_decision(bug_id: str, decision: str, edited_fix: list | None = None):
 
 
 # sprint 4 - tim
-def get_test_case(bug_id: str, poll_interval: float = 2.0, timeout: float = 330.0) -> str:
-    
-    print('get_AI_response() method invoked')
-    resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=10)
-    data = resp.json()
-    print(f"{data}")
-    print(f"{type(data)}")
-    return data
+def get_test_case(bug_id: str, timeout: float = 330.0) -> str:
+    """Ask the AI for a test case. Waits for the reply, so the timeout matches get_AI_response()."""
+    print('get_test_case() method invoked')
+    resp = requests.get(f"{API_BASE}/test/{bug_id}", timeout=timeout)
+    _raise_for_status(resp)
+    return resp.json()["test_case"]

@@ -9,7 +9,7 @@ from flask import Flask, jsonify, request
 
 import config
 from llm import LLMProvider, get_provider
-from prompts import build_prompt, format_diagnosis, parse_diagnosis, build_test_prompt # sprint 4 - tim
+from prompts import build_prompt, format_diagnosis, parse_diagnosis, build_test_prompt, parse_test_case # sprint 4 - tim
 from schemas import DECISIONS, DIAGNOSIS_SCHEMA, BugReport, ValidationError, TEST_CASE_SCHEMA # sprint 4 - tim
 from store import BugStore
 
@@ -86,17 +86,12 @@ def create_app(provider: LLMProvider | None = None) -> Flask:
         if bug is None:
             return jsonify(error="Bug not found."), 404
 
-        body = {"bug_id": bug_id, "status": bug["status"]}
-        if bug["status"] == "done":
-            body["diagnosis"] = bug["diagnosis"]
-            body["answer"] = format_diagnosis(bug["diagnosis"])  # plain text for the current GUI
-        elif bug["status"] == "error":
-            body["error"] = bug["error"]
-
-        print(f"{bug["report"]}")
-        raw = provider.generate(build_test_prompt(bug["report"]), json_schema=TEST_CASE_SCHEMA)
-        print(f"{raw}")
-        return jsonify(raw)
+        try:
+            raw = provider.generate(build_test_prompt(bug["report"]), json_schema=TEST_CASE_SCHEMA)
+        except Exception as e:
+            log.exception("Test case request failed for bug %s", bug_id)
+            return jsonify(error=str(e)), 502
+        return jsonify(bug_id=bug_id, test_case=parse_test_case(raw))
     
     return app
 
