@@ -7,7 +7,7 @@ Flask API that collects a bug report (description, error output, source files), 
 ```
 cd backend
 pip install -r requirements.txt
-copy .env.example .env      # then set LLM_PROVIDER
+copy .env.example .env
 python app.py               # serves on http://127.0.0.1:8000
 ```
 

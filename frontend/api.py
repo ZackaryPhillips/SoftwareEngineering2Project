@@ -2,7 +2,7 @@ import os
 import time
 import requests
 
-API_BASE = "http://localhost:8000"  # adjust to your backend
+API_BASE = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")  # set BACKEND_URL if the backend is on another computer
 
 def relative_names(paths: list) -> list:
     """Name each file relative to the files' shared folder, e.g. "utils/math.py".
