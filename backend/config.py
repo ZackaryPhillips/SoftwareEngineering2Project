@@ -7,7 +7,7 @@ try:
 except ImportError:
     pass
 
-# Which LLM backend to use: "mock", "cmsai", or "ollama"
+# Which LLM backend to use: "mock", "cmsai", "ollama", or "auto" (cmsai, then ollama)
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")
 
 # Instructor-provided AI service

@@ -356,7 +356,8 @@ class AppWindow:
         self, history_id: str, description: str, error: Exception
     ):
         self.update_history(history_id, description, f"Diagnosis failed: {error}")
-        self.show_submission_error(self._submission_error_message(error))
+        # The AI failed, not the report, so skip the advice on writing a better one.
+        self.show_submission_error(str(error))
 
     def finish_submission(
         self, the_bug: Bug_Report, description: str, history_id: str

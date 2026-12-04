@@ -14,7 +14,10 @@ def get_provider(name: str) -> LLMProvider:
         from llm.ollama_provider import OllamaProvider
         return OllamaProvider(config.OLLAMA_HOST, config.OLLAMA_MODEL,
                               config.OLLAMA_NUM_CTX, config.OLLAMA_TIMEOUT)
-    raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use mock, cmsai, or ollama.")
+    if name == "auto":
+        from llm.auto_provider import AutoProvider
+        return AutoProvider([get_provider("cmsai"), get_provider("ollama")])
+    raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use mock, cmsai, ollama, or auto.")
 
 
 __all__ = ["get_provider", "LLMError", "LLMProvider"]
