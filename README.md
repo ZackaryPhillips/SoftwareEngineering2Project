@@ -8,7 +8,10 @@ The app has two parts:
 - **Backend:** a small web server that talks to the AI
 - **Desktop app:** the window you work in
 
-Both can run on one computer, or the backend can run on a server.
+Both can run on one computer, or the backend can run on a server. Choose how to start:
+- [Run the packaged app](#run-the-packaged-app-windows): the quickest way on Windows
+- [Run from source code](#run-from-source-code): Windows, Linux or macOS
+- [Run the backend on a server](#run-the-backend-on-a-server): for several users
 
 ## Run the packaged app (Windows)
 
@@ -16,20 +19,11 @@ If you have the `AI-Debugger` folder, you don't need to install anything:
 1. Open the folder and double-click **Start.bat**. Windows may warn that the app is from an unknown publisher. If so, click **More info**, then **Run anyway**.
 2. The app opens, along with a minimized backend window. Close both when you're done.
 
-The settings are in the `.env` file in that folder. [Choose the AI](#choose-the-ai) explains them.
+To change which AI it uses, see [Choose the AI](#choose-the-ai).
 
 Testing a fix also needs Python with pytest. Install [Python](https://www.python.org/downloads/), tick **Add python.exe to PATH**, then run `python -m pip install pytest`.
 
-To build the folder yourself, install Python, then run these commands in the project folder. The result is in `dist/AI-Debugger`.
-```
-python -m pip install pyinstaller -r backend/requirements.txt -r frontend/requirements.txt
-python -m PyInstaller package.spec
-```
-
-## Install and run on one computer
-
-Use these steps to run the app from its source code.
-
+## Run from source code
 
 You need **Python 3.10 or newer**. The app was tested on Windows 11 with Python 3.12.
 
@@ -80,7 +74,7 @@ The download is about 7 GB. Ollama must be running when you use the app.
 
 The top right corner of the app shows which AI is in use: remote (the instructor's service), local (Ollama) or mock (sample answers only).
 
-To change the AI, edit `LLM_PROVIDER` in `backend/.env` and restart the backend:
+To change the AI, edit `LLM_PROVIDER` in the settings file and restart the backend. The settings file is `backend/.env`, or `.env` in the `AI-Debugger` folder if you use the packaged app.
 
 | Value | AI used |
 |---|---|
@@ -94,22 +88,19 @@ If the instructor's service has a different address, change `CMSAI_URL` in the s
 ## Run the backend on a server
 
 **On the server:**
-1. Follow step 1 above.
+1. Follow step 1 of [Run from source code](#run-from-source-code).
 2. Change this line in `backend/.env`, so that other computers can connect:
    ```
    HOST=0.0.0.0
    ```
 3. Allow incoming connections on port 8000 in the server's firewall.
-4. Start the backend as in step 2 above.
+4. Start the backend as in step 2 of that section.
 
 The backend has no login, so run it only on a network you trust.
 
 **On each user's computer:**
-1. Copy the project folder there and install the packages the desktop app needs:
-   ```
-   python -m pip install -r frontend/requirements.txt
-   ```
-2. In a terminal, set the backend's address. Replace `my-server` with the server's name or IP address.
+1. Copy the `AI-Debugger` folder there. To run from source code instead, copy the project folder and run `python -m pip install -r frontend/requirements.txt` in it.
+2. Open a terminal in the folder you copied and set the backend's address. Replace `my-server` with the server's name or IP address.
 
    Windows Command Prompt:
    ```
@@ -123,7 +114,17 @@ The backend has no login, so run it only on a network you trust.
    ```
    export BACKEND_URL=http://my-server:8000
    ```
-3. In the same terminal, start the desktop app as in step 3 above.
+3. In the same terminal, start the desktop app. Don't use **Start.bat**, because it also starts a backend on this computer.
+
+   Packaged app in Command Prompt (in PowerShell, add `& ` in front):
+   ```
+   "./Debugging App.exe"
+   ```
+   Source code:
+   ```
+   cd frontend
+   python App.py
+   ```
 
 ## Use the app
 
@@ -151,8 +152,16 @@ Testing a fix runs the AI's code on your computer, so read the code first. It wo
 | "The tests couldn't run: ModuleNotFoundError" | Attach every source file your tests need when you submit the bug. |
 | "The code to replace wasn't found" | The AI misquoted your code, so the fix can't be tested. Submit the bug again for a new suggestion. |
 | "No module named tkinter" | On Debian or Ubuntu, run `sudo apt install python3-tk`. |
-| Port 8000 is already in use | Change `PORT` in `backend/.env`, then set `BACKEND_URL` to match, such as `http://localhost:8001`. |
+| Port 8000 is already in use | Change `PORT` in the settings file, then set `BACKEND_URL` to match, such as `http://localhost:8001`. |
 
-To see how well the app fixes bugs, read the [evaluation](evaluation/README.md). To run the project's own tests, use `python -m pytest tests`.
+## For developers
 
-For the backend's API, see [backend/README.md](backend/README.md).
+- [Evaluation](evaluation/README.md): how well the app fixed 10 test bugs
+- [Backend API](backend/README.md)
+- To run the project's tests, use `python -m pytest tests`.
+
+To build the packaged app on Windows, run these commands in the project folder. The result is in `dist/AI-Debugger`.
+```
+python -m pip install pyinstaller -r backend/requirements.txt -r frontend/requirements.txt
+python -m PyInstaller package.spec
+```
