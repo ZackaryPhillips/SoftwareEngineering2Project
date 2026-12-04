@@ -1,0 +1,1 @@
+Placing one piece on the board fills the whole column instead of a single square.

@@ -1,0 +1,1 @@
+The class report crashes when a new student has no scores yet.

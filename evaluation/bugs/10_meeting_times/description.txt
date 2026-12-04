@@ -1,0 +1,1 @@
+I have an all-day workshop from 9 to 17 and a short call from 10 to 11, but hours_busy() says I'm only busy for 2 hours.

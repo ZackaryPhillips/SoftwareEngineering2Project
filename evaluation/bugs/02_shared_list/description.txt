@@ -1,0 +1,1 @@
+When one user adds something to their shopping list, it also shows up in other users' lists.

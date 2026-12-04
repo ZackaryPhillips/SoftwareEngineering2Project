@@ -66,11 +66,16 @@ def parse_diagnosis(raw: str) -> dict:
             "parse_error": True,
         }
 
+    fixes = _list_of_dicts(data.get("proposed_fix"))
+    for fix in fixes:
+        for key in ("original", "replacement"):
+            fix[key] = _remove_line_numbers(str(fix.get(key) or ""))
+
     return {
         "summary": str(data.get("summary", "")),
         "explanation": str(data.get("explanation", "")),
         "suspected_locations": _list_of_dicts(data.get("suspected_locations")),
-        "proposed_fix": _list_of_dicts(data.get("proposed_fix")),
+        "proposed_fix": fixes,
         "confidence": data.get("confidence") if data.get("confidence") in ("low", "medium", "high") else "low",
         "parse_error": False,
     }
@@ -114,6 +119,15 @@ def parse_test_case(raw: str) -> str:
     """Extract the test case from the model's reply, or return the raw text if it isn't valid JSON."""
     data = _extract_json(raw) or {}
     return str(data.get("summary") or raw).strip()
+
+
+def _remove_line_numbers(code: str) -> str:
+    """Undo the "  12 | " numbering from build_prompt(), which models sometimes copy into their fix."""
+    numbering = re.compile(r"\s*\d+ \|(?: |$)")
+    lines = code.splitlines()
+    if not all(numbering.match(line) for line in lines if line.strip()):
+        return code
+    return "\n".join(numbering.sub("", line, count=1) for line in lines)
 
 
 def _list_of_dicts(value) -> list:

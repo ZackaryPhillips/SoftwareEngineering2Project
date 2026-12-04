@@ -1,0 +1,1 @@
+remove_inactive() leaves some inactive users behind. It seems to happen when two of them are next to each other.

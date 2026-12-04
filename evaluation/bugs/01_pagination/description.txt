@@ -1,0 +1,1 @@
+With 25 products and 10 per page, the site only shows 2 pages, so the last 5 products can't be reached.

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+  File "grades.py", line 9, in class_report
+    report[name] = round(average(scores), 1)
+                         ^^^^^^^^^^^^^^^
+  File "grades.py", line 2, in average
+    return sum(scores) / len(scores)
+           ~~~~~~~~~~~~^~~~~~~~~~~~~
+ZeroDivisionError: division by zero

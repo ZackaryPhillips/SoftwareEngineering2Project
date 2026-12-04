@@ -1,0 +1,1 @@
+Using the code SAVE10 on a $50 cart gives a total of -450 instead of 45.

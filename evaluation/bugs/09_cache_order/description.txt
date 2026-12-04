@@ -1,0 +1,1 @@
+The cache throws away values that I only just used. They should be kept, and the ones I haven't used for longest should go first.

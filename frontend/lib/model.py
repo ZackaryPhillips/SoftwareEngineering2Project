@@ -9,6 +9,7 @@ class Bug_Report:
 		self.diagnosis = None		# structured diagnosis from the backend, incl. proposed_fix
 		self.decision = None		# 'accept', 'reject' or 'modify' once the user has reviewed the fix
 		self.edited_fix = None		# the user's version of proposed_fix when they modify it
+		self.test_results = None	# what validate_fix() found for the current fix, if it was tested
 
 	def get_error_output(self):
 		return self.error_output
@@ -37,6 +38,13 @@ class Bug_Report:
 	def get_edited_fix(self):
 		return self.edited_fix
 
+	def get_current_fix(self):
+		"""The fix as it stands: the user's version if they modified it, otherwise the AI's."""
+		return self.get_edited_fix() or self.get_proposed_fix()
+
+	def get_test_results(self):
+		return self.test_results
+
 	def set_error_output(self, error_output):
 		self.error_output = error_output
 
@@ -57,6 +65,10 @@ class Bug_Report:
 
 	def set_edited_fix(self, edited_fix):
 		self.edited_fix = edited_fix
+		self.test_results = None	# any earlier results were for a different fix
+
+	def set_test_results(self, test_results):
+		self.test_results = test_results
 
 	def get_report(self):
 		return f'Bug Description: \n' + \

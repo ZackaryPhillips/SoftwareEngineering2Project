@@ -6,10 +6,20 @@ from threading import Thread
 from typing import Literal
 import uuid
 from api import post_bug, get_AI_response, post_decision, relative_names
+from fix_validator import validate_fix
 from lib.model import Bug_Report
 from history_store import HistoryStore
 from TestCaseWindow import TestCaseWindow
 
+
+DECISION_LABELS = {"accept": "Accepted", "reject": "Rejected", "modify": "Modified"}
+
+# How each validate_fix() verdict is described to the user.
+TEST_VERDICTS = {
+    "verified": "Verified by tests",
+    "not verified": "Not verified by tests",
+    "inconclusive": "Inconclusive: no test failed before the fix, so these tests don't show that it works",
+}
 
 
 class AppWindow:
@@ -71,6 +81,10 @@ class AppWindow:
         self.button_modify = tk.Button(decision_frame, text="Modify fix", state="disabled",
                                        command=self.open_modify_dialog)
         self.button_modify.pack(side="left", padx=5)
+
+        self.button_test_fix = tk.Button(decision_frame, text="Test fix", state="disabled",
+                                         command=self.test_fix)
+        self.button_test_fix.pack(side="left", padx=5)
 
         # sprint 4
         self.button_test_case = tk.Button(decision_frame, text="Request Test Case", state="disabled",
@@ -316,6 +330,52 @@ class AppWindow:
         self.modify_dialog, self.modify_editors, self.modify_save = dialog, editors, save
         editors[0][1].focus_set()
 
+    def test_fix(self):
+        """Run the user's test files on the original code and on the fixed code."""
+        the_bug, history_id = self.current_bug, self.current_history_id
+        if not the_bug.get_files():
+            messagebox.showinfo("No source files", "This report has no attached files, so there is no "
+                                "code to test. Attach the source files and submit the bug again.",
+                                parent=self.root)
+            return
+        test_paths = filedialog.askopenfilenames(title="Choose the pytest files to run",
+                                                 filetypes=[("Python files", "*.py")])
+        if not test_paths:
+            return
+        self.button_test_fix.config(state="disabled")
+        self.set_status("Running your tests on the original code and the fixed code...")
+        Thread(target=self._process_test_fix, args=(the_bug, history_id, list(test_paths)),
+               daemon=True).start()
+
+    def _process_test_fix(self, the_bug: Bug_Report, history_id: str, test_paths: list):
+        fix = the_bug.get_current_fix()
+        results = error = None
+        try:
+            results = validate_fix(the_bug.get_files(), test_paths, fix)
+        except Exception as e:
+            error = e
+        self.ui_updates.put(lambda: self.finish_test_fix(the_bug, history_id, fix, results, error))
+
+    def finish_test_fix(self, the_bug: Bug_Report, history_id: str, fix: list,
+                        results: dict | None, error: Exception | None):
+        is_current = the_bug is self.current_bug
+        if is_current:
+            self.button_test_fix.config(state="normal")
+        if error:
+            self.set_status("The fix could not be tested.")
+            messagebox.showerror("Fix not tested", str(error), parent=self.root)
+            return
+        if fix is not the_bug.get_current_fix():
+            self.set_status("The fix changed while the tests were running. Test it again.")
+            return
+        the_bug.set_test_results(results)
+        if the_bug.get_decision():
+            self.save_decision_to_history(the_bug, history_id)
+        if is_current:
+            self.load_AI_response(the_bug)
+            self.text_ai_description.see('end')
+            self.set_status(f"{TEST_VERDICTS[results['verdict']]}. {results['summary']}.")
+
     # ---------------- helpers ----------------
 
     def _process_ui_updates(self):
@@ -374,26 +434,36 @@ class AppWindow:
         self.set_decision_buttons("normal")
         # sprint 4: test cases stay available after the user decides on the fix
         self.button_test_case.config(state="normal")
+        self.button_test_fix.config(state="normal" if the_bug.get_proposed_fix() else "disabled")
         if the_bug.get_proposed_fix():
-            self.set_status("AI response successful! Review the suggested fix, then accept, modify or reject it.")
+            self.set_status("AI response received. Review and test the suggested fix, "
+                            "then accept, modify or reject it.")
         else:
             self.set_status("AI response received, but there is no suggested fix to accept.")
 
     def finish_decision(self, the_bug: Bug_Report, history_id: str, decision: str,
                         edited_fix: list | None = None):
         the_bug.set_decision(decision)
-        label = {"accept": "Accepted", "reject": "Rejected", "modify": "Modified"}[decision]
-        history_decision = label
+        label = DECISION_LABELS[decision]
         if edited_fix:
             the_bug.set_edited_fix(edited_fix)
-            history_decision += "".join(
-                f"\n\nYour fix for {fix['file']}:\n{fix['replacement']}" for fix in edited_fix
-            )
             if the_bug is self.current_bug:
                 self.load_AI_response(the_bug)   # show the user's version
-        self.update_history(history_id, the_bug.get_bug_description(),
-                            the_bug.get_ai_response(), decision=history_decision)
+        self.save_decision_to_history(the_bug, history_id)
         self.set_status(f"Suggested fix {label.lower()}.")
+
+    def save_decision_to_history(self, the_bug: Bug_Report, history_id: str):
+        """Record the decision along with the test evidence for the fix."""
+        decision, results = the_bug.get_decision(), the_bug.get_test_results()
+        text = DECISION_LABELS[decision]
+        if results:
+            text += f"\n{TEST_VERDICTS[results['verdict']]}\n{results['summary']}"
+        elif decision != "reject":
+            text += " (not tested)"
+        text += "".join(f"\n\nYour fix for {fix['file']}:\n{fix['replacement']}"
+                        for fix in the_bug.get_edited_fix() or [])
+        self.update_history(history_id, the_bug.get_bug_description(),
+                            the_bug.get_ai_response(), decision=text)
 
     def finish_failed_decision(self, the_bug: Bug_Report, error: Exception):
         # Let the user retry, unless a newer diagnosis has replaced this one on screen.
@@ -429,6 +499,8 @@ class AppWindow:
                                    fix_heading="Your modified fix")
         else:
             self._insert_diagnosis(diagnosis)
+        if the_bug.get_proposed_fix():
+            self._insert_test_results(the_bug.get_test_results())
 
         text.see('1.0')
         text.config(state="disabled")
@@ -463,6 +535,21 @@ class AppWindow:
             text.insert('end', f"{fix.get('original', '').rstrip()}\n", "code_original")
             text.insert('end', "Replacement\n", "label_replacement")
             text.insert('end', f"{fix.get('replacement', '').rstrip()}\n", "code_replacement")
+
+    def _insert_test_results(self, results: dict | None):
+        text = self.text_ai_description
+        text.insert('end', "Test results\n", "heading")
+        if not results:
+            text.insert('end', "This fix hasn't been tested yet. Click Test fix to run your own tests on it.\n", "muted")
+            return
+        text.insert('end', f"{TEST_VERDICTS[results['verdict']]}\n{results['summary']}\n")
+        for test in results["tests"]:
+            passed = test["after"] == "passed"
+            text.insert('end', f"{test['name']}\n", "file")
+            text.insert('end', f"Original code: {test['before']}. Fixed code: {test['after']}.\n",
+                        "code_replacement" if passed else "code_original")
+            if test["message"] and not passed:
+                text.insert('end', f"{test['message']}\n", "muted")
 
     def retrieve_file(self):
         print('retrieve_file() method invoked')
